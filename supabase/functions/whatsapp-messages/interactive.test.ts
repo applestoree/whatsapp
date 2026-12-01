@@ -47,6 +47,9 @@ Deno.test("Existing Flow validation remains active", () => {
 Deno.test("24-hour window accepts a recent inbound message", () => {
   assert(isWithinCustomerServiceWindow(new Date(1_000_000).toISOString(), 1_000_000 + 23 * 60 * 60 * 1000), "recent inbound should be accepted");
 });
+Deno.test("24-hour window accepts the exact 24-hour boundary", () => {
+  assert(isWithinCustomerServiceWindow(new Date(1_000_000).toISOString(), 1_000_000 + 24 * 60 * 60 * 1000), "exact 24-hour boundary should be accepted");
+});
 Deno.test("24-hour window rejects expired, future, and missing timestamps", () => {
   assert(!isWithinCustomerServiceWindow(new Date(1_000_000).toISOString(), 1_000_000 + 24 * 60 * 60 * 1000 + 1), "expired window should fail");
   assert(!isWithinCustomerServiceWindow(new Date(2_000_000).toISOString(), 1_000_000), "future timestamp should fail");
