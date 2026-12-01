@@ -69,7 +69,7 @@ async function upsertContact(db: ReturnType<typeof admin>, waId: string, profile
   return data.id as string;
 }
 
-const statusRank: Record<string, number> = { received: 0, accepted: 1, sent: 2, failed: 3, delivered: 4, read: 5 };
+const statusRank: Record<string, number> = { received: 0, pending: 1, accepted: 2, sent: 3, failed: 4, delivered: 5, read: 6 };
 
 async function applyPendingStatuses(db: ReturnType<typeof admin>, metaMessageId: string) {
   const { data: message, error: messageError } = await db.from("whatsapp_messages")
