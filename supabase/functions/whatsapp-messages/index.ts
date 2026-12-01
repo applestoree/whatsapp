@@ -71,7 +71,7 @@ async function applyPendingStatuses(db: ReturnType<typeof admin>, metaMessageId:
     .select("id,status,status_timestamp,payload,errors").eq("meta_message_id", metaMessageId)
     .is("processed_at", null).order("status_timestamp", { ascending: true, nullsFirst: true });
   if (eventsError) throw eventsError;
-  const rank: Record<string, number> = { received: 0, accepted: 1, sent: 2, failed: 3, delivered: 4, read: 5 };
+  const rank: Record<string, number> = { received: 0, pending: 1, accepted: 2, sent: 3, failed: 4, delivered: 5, read: 6 };
   let status = message.status ?? "received";
   let timestamp = message.status_timestamp ? Date.parse(message.status_timestamp) : Number.NEGATIVE_INFINITY;
   let metaPayload = isObject(message.meta_payload) ? message.meta_payload : {};
