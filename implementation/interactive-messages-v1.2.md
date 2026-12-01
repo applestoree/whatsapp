@@ -31,6 +31,7 @@ Both backup files were compared byte-for-byte with the currently active Supabase
 
 ## Deliberate non-changes
 - No schema or migration changes. Existing message payload and interaction columns are used.
+- The existing `whatsapp_interactive_presets.interactive_type` constraint still excludes `cta_url`; the send endpoint does not use this presets table. Persisting CTA URL presets would require a separately approved schema change.
 - No changes to RLS, grants, CORS, authentication, or `verify_jwt=false`.
 - No CTA click tracking or fabricated webhook events.
 - No Supabase deployment.
