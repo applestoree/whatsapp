@@ -34,7 +34,7 @@ function validateCtaUrl(content: Record<string, any>) {
     } else {
       const media = header[header.type];
       if (!isObject(media) || !validAbsoluteHttpUrl(media.link) || !media.link.startsWith("https://")) {
-        throw new Error("CTA URL media header requires a publicly accessible HTTPS link.");
+        throw new Error("CTA URL media header requires an HTTPS asset link that Meta can access publicly.");
       }
     }
   }
