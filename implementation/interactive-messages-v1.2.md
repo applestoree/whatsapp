@@ -26,6 +26,7 @@ Both backup files were compared byte-for-byte with the currently active Supabase
 - Passed 20 source/configuration and behavior-boundary checks, including backup equality, CTA validation wiring, session/template separation, both sides of context reconciliation, Flow semantics, and public access settings.
 - The 24-hour helper boundary checks passed for recent, exact-24-hour, expired, future, and missing timestamps.
 - Deno test file is committed, but the Deno runtime is not installed in the available execution environment; therefore the Deno suite has **not** been executed.
+- HTTPS syntax for media-header asset links is validated locally; actual public reachability from Meta is confirmed only by a Meta API send, which is pending deployment approval.
 - Meta Graph API live-send tests cannot be run until the updated functions are deployed. No live request was sent.
 
 ## Deliberate non-changes
