@@ -1,4 +1,5 @@
 name: Deno Tests
+# Execution trigger: verify the Deno test suite on the feature branch.
 
 on:
   push:
