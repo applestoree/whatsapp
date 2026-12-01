@@ -41,6 +41,22 @@ function unixTime(value: unknown): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+function sha256Base64ToHex(value: unknown): string | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "string") throw new Error("Media SHA-256 must be a Base64 string.");
+  const encoded = value.trim();
+  let binary: string;
+  try {
+    binary = atob(encoded);
+  } catch {
+    throw new Error("Media SHA-256 is not valid Base64.");
+  }
+  if (binary.length !== 32) {
+    throw new Error("Media SHA-256 Base64 value must decode to exactly 32 bytes.");
+  }
+  return [...binary].map((character) => character.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+}
+
 function mediaId(message: Record<string, any>): string | null {
   const type = typeof message.type === "string" ? message.type : "";
   const id = message[type]?.id;
@@ -167,7 +183,9 @@ function normalizeInteractiveReply(message: Record<string, any>): NormalizedInte
     const responseData = parsedResponse !== null && typeof parsedResponse === "object" && !Array.isArray(parsedResponse)
       ? parsedResponse as Record<string, unknown>
       : parsedResponse === null ? {} : { response_json: parsedResponse };
-    return { interactionType: "nfm_reply", selectedId: null, selectedTitle: null, selectedDescription: null, flowName: asString(reply.name), responseData };
+    // nfm_reply.name is an action name, not a guaranteed Flow identity. Keep the original
+    // Meta message (including name and response_json) in meta_payload; do not mislabel it.
+    return { interactionType: "nfm_reply", selectedId: null, selectedTitle: null, selectedDescription: null, flowName: null, responseData };
   }
   // Template quick-reply callbacks use message.type="button".
   if (message.type === "button" && message.button && typeof message.button === "object") {
@@ -201,6 +219,11 @@ async function persistMessage(db: ReturnType<typeof admin>, message: Record<stri
     status: "received",
     message_timestamp: timestamp,
     media_id: mediaId(message),
+    media_mime_type: typeof message[message.type]?.mime_type === "string" ? message[message.type].mime_type.slice(0, 255) : null,
+    media_sha256: sha256Base64ToHex(message[message.type]?.sha256),
+    media_filename: typeof message[message.type]?.filename === "string" ? message[message.type].filename.slice(0, 512) : null,
+    media_caption: typeof message[message.type]?.caption === "string" ? message[message.type].caption.slice(0, 4096) : null,
+    media_download_status: mediaId(message) ? "pending" : "not_applicable",
     meta_payload: normalizedReply ? {
       ...message,
       _normalized: {
@@ -251,6 +274,21 @@ async function persistMessage(db: ReturnType<typeof admin>, message: Record<stri
     const { error: interactionError } = await db.from("whatsapp_message_interactions").insert(interactionRow);
     // Duplicate message_id means this inbound webhook retry was already persisted.
     if (interactionError && interactionError.code !== "23505") throw interactionError;
+
+    // Close the race where the outbound Meta ID is attached after the first context lookup
+    // but before this interaction row is inserted.
+    if (!contextMessageId && contextMetaMessageId) {
+      const { data: lateContext, error: lateContextError } = await db.from("whatsapp_messages")
+        .select("id").eq("meta_message_id", contextMetaMessageId).maybeSingle();
+      if (lateContextError) throw lateContextError;
+      if (lateContext?.id) {
+        const { error: reconcileError } = await db.from("whatsapp_message_interactions")
+          .update({ context_message_id: lateContext.id })
+          .eq("message_id", localMessageId)
+          .is("context_message_id", null);
+        if (reconcileError) throw reconcileError;
+      }
+    }
   }
 
   await applyPendingStatuses(db, message.id);
@@ -258,39 +296,78 @@ async function persistMessage(db: ReturnType<typeof admin>, message: Record<stri
 }
 
 async function processWebhook(payload: Record<string, any>) {
-  if (payload.object !== "whatsapp_business_account" || !Array.isArray(payload.entry)) {
+  if (payload.object !== "whatsapp_business_account" || !Array.isArray(payload.entry) || payload.entry.length === 0) {
     throw new Error("Unsupported webhook envelope.");
   }
+
+  const expectedPhoneId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID")?.trim();
+  const expectedWabaId = Deno.env.get("WHATSAPP_WABA_ID")?.trim();
+  if (!expectedPhoneId) throw new Error("WHATSAPP_PHONE_NUMBER_ID is not configured.");
+
   const db = admin();
-  const expectedPhoneId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
+  let processedItems = 0;
 
   for (const entry of payload.entry) {
-    if (!Array.isArray(entry?.changes)) continue;
+    if (!entry || typeof entry.id !== "string" || !entry.id.trim()) {
+      throw new Error("Webhook entry is missing its WABA ID.");
+    }
+    if (expectedWabaId && entry.id !== expectedWabaId) {
+      throw new Error("Webhook WABA ID mismatch.");
+    }
+    if (!Array.isArray(entry.changes)) {
+      throw new Error("Webhook entry changes must be an array.");
+    }
+
     for (const change of entry.changes) {
-      if (change?.field !== "messages" || !change?.value || typeof change.value !== "object") continue;
+      if (change?.field !== "messages") continue;
       const value = change.value;
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
+        throw new Error("WhatsApp messages change has an invalid value.");
+      }
+      if (value.messaging_product !== "whatsapp") {
+        throw new Error("Unsupported messaging product.");
+      }
+
       const receivedPhoneId = value.metadata?.phone_number_id;
-      if (expectedPhoneId && receivedPhoneId && receivedPhoneId !== expectedPhoneId) {
+      if (typeof receivedPhoneId !== "string" || !receivedPhoneId.trim()) {
+        throw new Error("Webhook metadata.phone_number_id is required.");
+      }
+      if (receivedPhoneId !== expectedPhoneId) {
         throw new Error("Webhook phone_number_id mismatch.");
       }
+
+      if (value.contacts !== undefined && !Array.isArray(value.contacts)) {
+        throw new Error("Webhook contacts must be an array.");
+      }
+      if (value.messages !== undefined && !Array.isArray(value.messages)) {
+        throw new Error("Webhook messages must be an array.");
+      }
+      if (value.statuses !== undefined && !Array.isArray(value.statuses)) {
+        throw new Error("Webhook statuses must be an array.");
+      }
+
+      const itemCount = (value.contacts?.length ?? 0) + (value.messages?.length ?? 0) + (value.statuses?.length ?? 0);
+      processedItems += itemCount;
+      if (processedItems > 1000) {
+        throw new Error("Webhook batch exceeds the supported 1000-item processing limit.");
+      }
+
+      // Process sequentially to preserve deterministic ordering and bound database concurrency.
       const names = new Map<string, string>();
-      if (Array.isArray(value.contacts)) {
-        for (const contact of value.contacts) {
-          const waId = typeof contact?.wa_id === "string" ? contact.wa_id : null;
-          const name = typeof contact?.profile?.name === "string" ? contact.profile.name : undefined;
-          if (waId) {
-            names.set(waId, name ?? "");
-            await upsertContact(db, waId, name);
-          }
-        }
+      for (const contact of value.contacts ?? []) {
+        const waId = typeof contact?.wa_id === "string" ? contact.wa_id : null;
+        const name = typeof contact?.profile?.name === "string" ? contact.profile.name : undefined;
+        if (!waId || !waId.trim()) continue;
+        names.set(waId, name ?? "");
+        await upsertContact(db, waId, name);
       }
-      if (Array.isArray(value.messages)) {
-        for (const message of value.messages) {
-          await persistMessage(db, message, names.get(String(message?.from ?? "")) || undefined);
-        }
+
+      for (const message of value.messages ?? []) {
+        await persistMessage(db, message, names.get(String(message?.from ?? "")) || undefined);
       }
-      if (Array.isArray(value.statuses)) {
-        for (const item of value.statuses) await persistStatus(db, item);
+
+      for (const status of value.statuses ?? []) {
+        await persistStatus(db, status);
       }
     }
   }
@@ -315,6 +392,9 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
   const appSecret = Deno.env.get("WHATSAPP_APP_SECRET");
   if (!appSecret) return json({ error: "Webhook signature secret is not configured." }, 503);
+  if (!Deno.env.get("WHATSAPP_PHONE_NUMBER_ID")?.trim()) {
+    return json({ error: "Webhook phone number ID is not configured." }, 503);
+  }
 
   const rawBody = await req.text();
   if (new TextEncoder().encode(rawBody).byteLength > 3_000_000) return json({ error: "Payload too large." }, 413);
