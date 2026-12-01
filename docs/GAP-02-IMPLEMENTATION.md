@@ -1,17 +1,15 @@
 # GAP-02 Implementation Notes
 
 ## Architecture
-
-- Frontend reads and manages local contacts/messages through the Supabase Client.
-- `whatsapp-messages` only accepts `send_text` and `send_message`; it no longer exposes contacts/messages CRUD routes.
+- Frontend reads and manages contacts/messages through the Supabase Client.
+- `whatsapp-messages` accepts only `send_text` and `send_message`; it does not expose contacts/messages CRUD routes.
 - `whatsapp-webhook` remains the Meta webhook receiver and status reconciler.
 - Meta access tokens remain in Edge Function secrets, never in Vite frontend variables.
 
 ## Message sending contract
-
 All send responses use `success`, `data`, and `error`.
 
-The client must provide a unique `idempotency_key` (1-128 characters). The backend hashes the normalized recipient, message type, and payload and stores the hash inside `whatsapp_messages.meta_payload.idempotency.payload_hash`; no extra fingerprint column is required.
+The client must provide a unique `idempotency_key` (1-128 characters). The backend hashes the normalized recipient, message type, and payload and stores the hash in `whatsapp_messages.meta_payload.idempotency.payload_hash`.
 
 - Same key + same payload: return the prior record without sending again.
 - Same key + different payload: HTTP 409.
@@ -21,19 +19,27 @@ The client must provide a unique `idempotency_key` (1-128 characters). The backe
 - A successful Meta response must include a WAMID before status becomes `accepted`.
 
 ## Contacts
+The send function checks `whatsapp_contact.wa_id` before creating an outbound message. It never creates or upserts a contact during send. Idempotency replay is resolved before checking current contact existence.
 
-The send function checks `whatsapp_contact.wa_id` before creating an outbound message. It never creates or upserts a contact during send. Idempotency replay is resolved before checking current contact existence, so an already-recorded request can be safely replayed.
+## Interactive messages
+- Reply Buttons, List, Product, Product List, Flow, and CTA URL payloads are validated before sending.
+- Session interactive messages require an inbound customer message within the preceding 24-hour customer-service window.
+- Approved template messages (`type=template`) are not blocked by the session-only window check.
+- Inbound interactive replies are linked to outbound messages through `context.id`, with both webhook-side and outbound-side reconciliation for race conditions.
+- Flow `nfm_reply.name` is not treated as a guaranteed Flow identity; original Meta payload and response data are preserved.
 
 ## Status reconciliation
+WAMID remains the primary Meta message identifier. Webhook status events are deduplicated and reconciled using event timestamps and status rank. The implementation retains inline status reconciliation and does not introduce a database RPC dependency.
 
-WAMID remains the primary Meta message identifier. The existing webhook event deduplication and timestamp/rank reconciliation are retained and extended to recognize `pending`. `biz_opaque_callback_data` is intentionally not sent or consumed until support for the deployed Cloud API version and relevant webhook payloads is verified against official Meta documentation.
+## Database and access model
+- Public Full Access remains the locked access model.
+- Existing public table/column grants, RLS policies, and CORS behavior are not changed by this integration.
+- `verify_jwt=false` remains configured for `whatsapp-messages` and `whatsapp-webhook`; the webhook continues to verify Meta's HMAC signature internally.
+- Migration `20261201140000_allow_pending_whatsapp_message_status.sql` adds `pending` to the existing `whatsapp_messages_status_check` values. It does not alter grants, RLS, or policies.
+- The previously proposed GAP-02 migration that narrowed public column grants and added a trigger was excluded because it conflicted with the locked Public Full Access decision.
+- Migration `20261201065908_allow_cta_url_interactive_presets.sql` extends the interactive preset constraint to include `cta_url`; it is already present in the production migration history.
 
-## Database privileges
-
-The migration adds `pending` to the message status constraint. It narrows INSERT/UPDATE column privileges on `whatsapp_messages` for `anon` and `authenticated`, while retaining public SELECT/DELETE and local-content INSERT/UPDATE. A trigger forces public inserts to use a local status and prevents public updates from changing system-managed delivery fields. The public RLS policy remains unchanged. service_role continues to manage system fields.
-
-Apply migrations before deploying the Edge Function. This repository change does not itself deploy or alter the production Supabase project.
+Apply the pending-status migration before deploying the integrated Edge Functions. Merging this repository PR does not itself deploy or alter the production Supabase project.
 
 ## Frontend environment
-
 Use `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the frontend. These values are public. Never expose Meta access tokens or Supabase service-role/secret keys in Vite variables.
