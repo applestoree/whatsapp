@@ -379,7 +379,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const result = await sendMessage(admin(), body);
-    return json(responseSuccess(result), result.replayed ? 200 : 200);
+    return json(responseSuccess(result), 200);
   } catch (error) {
     if (error instanceof ApiError) {
       return json(responseFailure(error.code, error.message, error.data), error.status);
