@@ -1,3 +1,6 @@
+[functions.whatsapp-api-request-mcp]
+verify_jwt = false
+
 [functions.whatsapp-messages]
 verify_jwt = false
 
