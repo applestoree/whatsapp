@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isWithinCustomerServiceWindow, validateInteractive } from "./interactive.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -93,49 +94,6 @@ async function applyPendingStatuses(db: ReturnType<typeof admin>, metaMessageId:
   }
 }
 
-function requireTextObject(value: unknown, label: string, max = 1024) {
-  if (!isObject(value) || typeof value.text !== "string" || !value.text.trim() || value.text.length > max) throw new Error(label + " must contain text of 1-" + max + " characters.");
-}
-function validateInteractive(content: Record<string, any>) {
-  const subtype = content.type, action = content.action;
-  if (!["button", "list", "product", "product_list", "flow"].includes(subtype)) throw new Error("Unsupported interactive subtype. Supported: button, list, product, product_list, flow.");
-  if (!isObject(action)) throw new Error("Interactive action must be an object.");
-  if (content.body !== undefined) requireTextObject(content.body, "Interactive body");
-  else if (subtype !== "flow") throw new Error("Interactive body is required.");
-  if (content.footer !== undefined) requireTextObject(content.footer, "Interactive footer", 60);
-  if (subtype === "button") {
-    if (!Array.isArray(action.buttons) || action.buttons.length < 1 || action.buttons.length > 3) throw new Error("Reply Buttons require 1-3 buttons.");
-    for (const b of action.buttons) if (!isObject(b) || b.type !== "reply" || !isObject(b.reply) || typeof b.reply.id !== "string" || !b.reply.id.trim() || b.reply.id !== b.reply.id.trim() || typeof b.reply.title !== "string" || !b.reply.title.trim() || b.reply.title.length > 20) throw new Error("Each Reply Button requires type=reply and reply.id/reply.title (title max 20 characters).");
-    if (content.header !== undefined && (!isObject(content.header) || !["text","image","video","document"].includes(content.header.type) || (content.header.type === "text" && (typeof content.header.text !== "string" || content.header.text.length > 60)))) throw new Error("Invalid Reply Buttons header.");
-  } else if (subtype === "list") {
-    if (typeof action.button !== "string" || !action.button.trim() || action.button.length > 20 || !Array.isArray(action.sections) || action.sections.length < 1 || action.sections.length > 10) throw new Error("List Messages require action.button (max 20 characters) and 1-10 sections.");
-    let count = 0;
-    for (const s of action.sections) {
-      if (!isObject(s) || !Array.isArray(s.rows) || !s.rows.length || (s.title !== undefined && (typeof s.title !== "string" || s.title.length > 24))) throw new Error("Each List Message section requires rows; section title max 24 characters.");
-      count += s.rows.length;
-      for (const row of s.rows) if (!isObject(row) || typeof row.id !== "string" || !row.id.trim() || typeof row.title !== "string" || !row.title.trim() || row.title.length > 24 || (row.description !== undefined && (typeof row.description !== "string" || row.description.length > 72))) throw new Error("Each List Message row requires id/title (title max 24; description max 72 characters).");
-    }
-    if (count > 10) throw new Error("List Messages support a maximum of 10 rows in total.");
-    if (content.header !== undefined && (!isObject(content.header) || content.header.type !== "text" || typeof content.header.text !== "string" || content.header.text.length > 60)) throw new Error("List Message header must be text and at most 60 characters.");
-  } else if (subtype === "product") {
-    if (typeof action.catalog_id !== "string" || !action.catalog_id.trim() || typeof action.product_retailer_id !== "string" || !action.product_retailer_id.trim()) throw new Error("Single Product requires action.catalog_id and action.product_retailer_id.");
-  } else if (subtype === "product_list") {
-    if (typeof action.catalog_id !== "string" || !action.catalog_id.trim() || !Array.isArray(action.sections) || !action.sections.length) throw new Error("Multi Product requires action.catalog_id and at least one section.");
-    if (!isObject(content.header) || content.header.type !== "text" || typeof content.header.text !== "string" || !content.header.text.trim()) throw new Error("Multi Product requires a text header.");
-    let count = 0;
-    for (const s of action.sections) {
-      if (!isObject(s) || !Array.isArray(s.product_items) || !s.product_items.length) throw new Error("Each Multi Product section requires product_items.");
-      count += s.product_items.length;
-      for (const item of s.product_items) if (!isObject(item) || typeof item.product_retailer_id !== "string" || !item.product_retailer_id.trim()) throw new Error("Each Multi Product item requires product_retailer_id.");
-    }
-    if (count > 30) throw new Error("Multi Product supports a maximum of 30 products.");
-  } else if (subtype === "flow") {
-    if (action.name !== "flow" || !isObject(action.parameters)) throw new Error("WhatsApp Flows requires action.name=flow and action.parameters.");
-    const p = action.parameters;
-    if (typeof p.flow_message_version !== "string" || !p.flow_message_version || typeof p.flow_cta !== "string" || !p.flow_cta.trim() || (!(typeof p.flow_id === "string" && p.flow_id.trim()) && !(typeof p.flow_name === "string" && p.flow_name.trim()))) throw new Error("WhatsApp Flows requires flow_message_version, flow_cta, and flow_id or flow_name.");
-  }
-}
-
 function buildMessage(body: Record<string, any>) {
   const type = body.action === "send_text" ? "text" : body.type;
   if (!allowedTypes.includes(type)) throw new Error("Unsupported WhatsApp message type.");
@@ -169,6 +127,26 @@ function buildMessage(body: Record<string, any>) {
   return { type, content };
 }
 
+
+async function reconcilePendingInteractiveReplies(
+  db: ReturnType<typeof admin>,
+  metaMessageId: string,
+  outboundLocalMessageId: string,
+) {
+  const { data: replies, error: findError } = await db.from("whatsapp_messages")
+    .select("id")
+    .eq("direction", "inbound")
+    .contains("meta_payload", { context: { id: metaMessageId } })
+    .limit(1000);
+  if (findError) throw findError;
+  for (const reply of replies ?? []) {
+    const { error } = await db.from("whatsapp_message_interactions")
+      .update({ context_message_id: outboundLocalMessageId })
+      .eq("message_id", reply.id)
+      .is("context_message_id", null);
+    if (error) throw error;
+  }
+}
 
 async function sendMessage(db: ReturnType<typeof admin>, body: Record<string, any>) {
   if (!validPhone(body.to)) throw new ApiError(400, "INVALID_RECIPIENT", "A valid recipient phone number is required.");
@@ -211,9 +189,16 @@ async function sendMessage(db: ReturnType<typeof admin>, body: Record<string, an
 
   // A recipient must already exist. Sending never creates or upserts a contact.
   const { data: contact, error: contactError } = await db.from("whatsapp_contact")
-    .select("id").eq("wa_id", to).maybeSingle();
+    .select("id,last_seen_at").eq("wa_id", to).maybeSingle();
   if (contactError) throw contactError;
   if (!contact) throw new ApiError(404, "CONTACT_NOT_FOUND", "The recipient must exist in contacts before sending.");
+
+  // Session interactive messages require a recent inbound customer message.
+  // Approved template messages remain outside this session-only restriction.
+  if (type === "interactive" && !isWithinCustomerServiceWindow(contact.last_seen_at ?? null)) {
+    throw new ApiError(400, "CUSTOMER_SERVICE_WINDOW_CLOSED",
+      "Session interactive messages require an inbound customer message within the 24-hour customer-service window. Use an approved message template outside this window.");
+  }
 
   const token = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
   const phoneNumberId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
@@ -336,6 +321,7 @@ async function sendMessage(db: ReturnType<typeof admin>, body: Record<string, an
 
   try {
     await applyPendingStatuses(db, metaMessageId);
+    await reconcilePendingInteractiveReplies(db, metaMessageId, initial.data.id);
   } catch (error) {
     console.error("Pending status reconciliation failed:", error instanceof Error ? error.message : "unknown error");
   }
