@@ -50,6 +50,7 @@ Audit: audit_database, audit_edge_functions, audit_webhook, audit_security, audi
 - execute_sql allows one read-only SELECT/WITH/EXPLAIN statement and caps SELECT/WITH output at 500 rows.
 - create_migration writes only to a configured non-main GitHub branch. Without GitHub configuration it returns a draft and does not claim persistence.
 - apply_migration and deploy_edge_function require the exact phrase APPROVE PRODUCTION CHANGE, matching project ref, and a change summary. The calling agent must obtain explicit user approval before passing it.
+- apply_migration executes approved SQL through the Management API but does not create or update Supabase CLI migration-history records. Versioned migrations must use the repository's approved Supabase CLI/CI workflow.
 - test_send_message sends a real WhatsApp message directly through Meta. It requires confirmation fields that exactly match the recipient and content plus CONFIRM SEND TEST MESSAGE. The agent must obtain explicit per-send confirmation in the current conversation. This diagnostic send does not persist a local message row; normal application sending must continue through whatsapp-messages.
 - test_webhook is dry-run validation and does not invoke the live webhook.
 - test_realtime verifies publication membership; it does not claim to observe a live WebSocket connection.
