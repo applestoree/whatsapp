@@ -22,4 +22,5 @@ Deno.test("readOnlySql blocks data mutation", () => {
 Deno.test("readOnlySql blocks multi-statement input and unsafe functions", () => {
   assertThrows(() => readOnlySql("select 1; select 2"));
   assertThrows(() => readOnlySql("select pg_sleep(10)"));
+  assertThrows(() => readOnlySql("select public.delete_everything()"));
 });
