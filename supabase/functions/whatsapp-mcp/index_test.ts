@@ -15,6 +15,9 @@ Deno.test("constantTimeEqual handles empty strings", () => {
 Deno.test("readOnlySql wraps SELECT with a hard row limit", () => {
   assertEquals(readOnlySql("select id from public.whatsapp_messages"), "select * from (select id from public.whatsapp_messages) as mcp_read_only_result limit 500");
 });
+Deno.test("readOnlySql allows read-only CTEs", () => {
+  assert(readOnlySql("with recent as (select id from public.whatsapp_messages) select * from recent").endsWith("limit 500"));
+});
 Deno.test("readOnlySql blocks data mutation", () => {
   assertThrows(() => readOnlySql("delete from public.whatsapp_messages"));
   assertThrows(() => readOnlySql("with changed as (delete from public.whatsapp_messages returning *) select * from changed"));
