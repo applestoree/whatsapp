@@ -30,3 +30,9 @@ jobs:
 
       - name: Run WhatsApp interactive message tests
         run: deno test supabase/functions/whatsapp-messages/interactive.test.ts
+
+      - name: Run WhatsApp Backend MCP security tests
+        run: deno test supabase/functions/whatsapp-backend-mcp/security.test.ts
+
+      - name: Type-check WhatsApp Backend MCP Edge Function
+        run: deno check supabase/functions/whatsapp-backend-mcp/index.ts
