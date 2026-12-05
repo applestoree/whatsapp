@@ -22,11 +22,21 @@ export function readOnlySql(input: string): string {
   if (!/^(SELECT|WITH|EXPLAIN)\b/i.test(clean)) {
     throw new Error("execute_sql accepts read-only SELECT, WITH, or EXPLAIN statements only.");
   }
-  if (/\b(INSERT|UPDATE|DELETE|MERGE|CREATE|ALTER|DROP|TRUNCATE|GRANT|REVOKE|COPY|CALL|DO|SET|RESET|VACUUM|ANALYZE|REFRESH|LOCK|INTO|PG_SLEEP|PG_ADVISORY|NEXTVAL|SETVAL|DBLINK|LO_IMPORT|LO_EXPORT|PG_READ_FILE|PG_LS_DIR|PG_STAT_FILE|PG_TERMINATE_BACKEND|PG_CANCEL_BACKEND)\b/i.test(clean)) {
-    throw new Error("SQL contains a disallowed operation or function.");
+  if (/\b(INSERT|UPDATE|DELETE|MERGE|CREATE|ALTER|DROP|TRUNCATE|GRANT|REVOKE|COPY|CALL|DO|SET|RESET|VACUUM|ANALYZE|REFRESH|LOCK|INTO)\b/i.test(clean)) {
+    throw new Error("SQL contains a disallowed operation.");
   }
   if (/\bFOR\s+(UPDATE|SHARE)\b/i.test(clean)) {
     throw new Error("Locking SELECT statements are not allowed.");
+  }
+  const allowedFunctions = new Set([
+    "count", "sum", "avg", "min", "max", "coalesce", "nullif", "lower", "upper",
+    "length", "char_length", "jsonb_agg", "json_agg", "array_agg", "string_agg",
+    "round", "abs", "date_trunc", "to_char", "to_jsonb", "to_json",
+    "jsonb_build_object", "jsonb_build_array", "array_length", "cardinality",
+  ]);
+  const functionCalls = [...clean.matchAll(/\b([a-z_][a-z0-9_$]*)\s*\(/gi)].map((match) => match[1].toLowerCase());
+  if (functionCalls.some((name) => !allowedFunctions.has(name))) {
+    throw new Error("SQL calls a function outside the read-only allowlist.");
   }
   if (/^EXPLAIN\b/i.test(clean)) return sql;
   return "select * from (" + sql + ") as mcp_read_only_result limit 500";
