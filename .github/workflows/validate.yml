@@ -32,3 +32,4 @@ jobs:
           deno-version: v2.x
       - run: deno check --node-modules-dir=auto supabase/functions/whatsapp-messages/index.ts
       - run: deno check --node-modules-dir=auto supabase/functions/whatsapp-webhook/index.ts
+      - run: deno check --node-modules-dir=auto supabase/functions/whatsapp-mcp/index.ts
