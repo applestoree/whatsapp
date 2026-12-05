@@ -1,0 +1,1015 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WhatsApp Cloud API Complete Data Contract v1.0",
+  "description": "Modular JSON Schema bundle. Reusable modules are defined under $defs; the root oneOf selects the document contract to validate.",
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "appError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {},
+        "source": {
+          "type": "string",
+          "enum": [
+            "application",
+            "meta",
+            "supabase"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "metaError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "error_data": {
+          "type": "object",
+          "properties": {
+            "details": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
+        },
+        "href": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "additionalProperties": true
+    },
+    "contact": {
+      "title": "WhatsApp Contact",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "wa_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bsuid": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "phone_number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "profile_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "username": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "created_at",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    },
+    "conversation": {
+      "title": "WhatsApp Conversation",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "contact_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "phone_number_id": {
+          "type": "string"
+        },
+        "waba_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_message_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "contact_id",
+        "phone_number_id",
+        "created_at",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    },
+    "message": {
+      "title": "WhatsApp Message",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "conversation_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "contact_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "wa_message_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "inbound",
+            "outbound"
+          ]
+        },
+        "message_type": {
+          "type": "string",
+          "enum": [
+            "text"
+          ]
+        },
+        "message_content": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "processing_status": {
+          "type": "string",
+          "enum": [
+            "received",
+            "queued",
+            "processing",
+            "processed",
+            "failed"
+          ]
+        },
+        "delivery_status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "sent",
+            "delivered",
+            "read",
+            "failed",
+            "played",
+            null
+          ]
+        },
+        "error_code": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "error_message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sent_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "conversation_id",
+        "contact_id",
+        "direction",
+        "message_type",
+        "message_content",
+        "processing_status",
+        "delivery_status",
+        "created_at",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    },
+    "messageStatus": {
+      "title": "WhatsApp Message Status History",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "message_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "wa_message_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "sent",
+            "delivered",
+            "read",
+            "failed",
+            "played"
+          ]
+        },
+        "recipient_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "recipient_user_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timestamp": {
+          "type": "string",
+          "pattern": "^[0-9]+$",
+          "description": "Meta webhook Unix timestamp in seconds, encoded as a string."
+        },
+        "errors": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/metaError"
+          }
+        },
+        "created_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "message_id",
+        "wa_message_id",
+        "status",
+        "timestamp",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "webhookEnvelope": {
+      "title": "Meta WhatsApp Webhook Envelope",
+      "type": "object",
+      "properties": {
+        "object": {
+          "const": "whatsapp_business_account"
+        },
+        "entry": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "changes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "value"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "id",
+              "changes"
+            ],
+            "additionalProperties": true
+          }
+        }
+      },
+      "required": [
+        "object",
+        "entry"
+      ],
+      "additionalProperties": true
+    },
+    "incomingTextWebhook": {
+      "title": "Meta Incoming Text Message Webhook",
+      "type": "object",
+      "properties": {
+        "object": {
+          "const": "whatsapp_business_account"
+        },
+        "entry": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "changes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "const": "messages"
+                    },
+                    "value": {
+                      "type": "object",
+                      "properties": {
+                        "messaging_product": {
+                          "const": "whatsapp"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "properties": {
+                            "display_phone_number": {
+                              "type": "string"
+                            },
+                            "phone_number_id": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "phone_number_id"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "contacts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "profile": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "additionalProperties": true
+                              },
+                              "wa_id": {
+                                "type": "string"
+                              },
+                              "user_id": {
+                                "type": "string"
+                              }
+                            },
+                            "additionalProperties": true
+                          }
+                        },
+                        "messages": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "timestamp": {
+                                "type": "string",
+                                "pattern": "^[0-9]+$"
+                              },
+                              "type": {
+                                "const": "text"
+                              },
+                              "text": {
+                                "type": "object",
+                                "properties": {
+                                  "body": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "body"
+                                ],
+                                "additionalProperties": true
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "timestamp",
+                              "type",
+                              "text"
+                            ],
+                            "additionalProperties": true
+                          }
+                        },
+                        "errors": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/$defs/metaError"
+                          }
+                        }
+                      },
+                      "required": [
+                        "messaging_product",
+                        "metadata",
+                        "messages"
+                      ],
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "value"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "id",
+              "changes"
+            ],
+            "additionalProperties": true
+          }
+        }
+      },
+      "required": [
+        "object",
+        "entry"
+      ],
+      "additionalProperties": true
+    },
+    "messageStatusWebhook": {
+      "title": "Meta Message Status Webhook",
+      "type": "object",
+      "properties": {
+        "object": {
+          "const": "whatsapp_business_account"
+        },
+        "entry": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "changes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "const": "messages"
+                    },
+                    "value": {
+                      "type": "object",
+                      "properties": {
+                        "messaging_product": {
+                          "const": "whatsapp"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "properties": {
+                            "phone_number_id": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "phone_number_id"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "statuses": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "sent",
+                                  "delivered",
+                                  "read",
+                                  "failed",
+                                  "played"
+                                ]
+                              },
+                              "timestamp": {
+                                "type": "string",
+                                "pattern": "^[0-9]+$"
+                              },
+                              "recipient_id": {
+                                "type": "string"
+                              },
+                              "recipient_user_id": {
+                                "type": "string"
+                              },
+                              "errors": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/metaError"
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "status",
+                              "timestamp"
+                            ],
+                            "additionalProperties": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "messaging_product",
+                        "metadata",
+                        "statuses"
+                      ],
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "value"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "id",
+              "changes"
+            ],
+            "additionalProperties": true
+          }
+        }
+      },
+      "required": [
+        "object",
+        "entry"
+      ],
+      "additionalProperties": true
+    },
+    "webhookEventRecord": {
+      "title": "Stored Webhook Event Record",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "event_type": {
+          "type": "string"
+        },
+        "waba_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "phone_number_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "payload": {
+          "type": "object"
+        },
+        "signature_valid": {
+          "type": "boolean"
+        },
+        "processing_status": {
+          "type": "string",
+          "enum": [
+            "received",
+            "processing",
+            "processed",
+            "failed",
+            "ignored"
+          ]
+        },
+        "idempotency_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "processing_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/appError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "processed_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "event_type",
+        "payload",
+        "signature_valid",
+        "processing_status",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "sendTextRequest": {
+      "title": "Meta Send Text Message Request",
+      "type": "object",
+      "properties": {
+        "messaging_product": {
+          "const": "whatsapp"
+        },
+        "recipient_type": {
+          "const": "individual"
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "const": "text"
+        },
+        "text": {
+          "type": "object",
+          "properties": {
+            "preview_url": {
+              "type": "boolean",
+              "default": false
+            },
+            "body": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          },
+          "required": [
+            "body"
+          ],
+          "additionalProperties": false
+        },
+        "context": {
+          "type": "object",
+          "properties": {
+            "message_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message_id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "messaging_product",
+        "to",
+        "type",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "sendTextResponse": {
+      "title": "Meta Send Message Success Response",
+      "type": "object",
+      "properties": {
+        "messaging_product": {
+          "const": "whatsapp"
+        },
+        "contacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "input": {
+                "type": "string"
+              },
+              "wa_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "input"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "message_status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": true
+          }
+        }
+      },
+      "required": [
+        "messaging_product",
+        "messages"
+      ],
+      "additionalProperties": true
+    },
+    "apiError": {
+      "title": "Meta Graph API Error Response",
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string"
+            },
+            "code": {
+              "type": "integer"
+            },
+            "error_subcode": {
+              "type": "integer"
+            },
+            "error_data": {
+              "type": "object",
+              "properties": {
+                "details": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": true
+            },
+            "fbtrace_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message",
+            "type",
+            "code"
+          ],
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    "realtimeMessageChange": {
+      "title": "Supabase Message Row Change",
+      "type": "object",
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "const": "whatsapp_messages"
+        },
+        "commit_timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "INSERT",
+            "UPDATE",
+            "DELETE"
+          ]
+        },
+        "new": {
+          "type": "object"
+        },
+        "old": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "schema",
+        "table",
+        "commit_timestamp",
+        "eventType",
+        "new",
+        "old"
+      ],
+      "additionalProperties": true
+    },
+    "realtimeConversationChange": {
+      "title": "Supabase Conversation Row Change",
+      "type": "object",
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "const": "whatsapp_conversations"
+        },
+        "commit_timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "INSERT",
+            "UPDATE",
+            "DELETE"
+          ]
+        },
+        "new": {
+          "type": "object"
+        },
+        "old": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "schema",
+        "table",
+        "commit_timestamp",
+        "eventType",
+        "new",
+        "old"
+      ],
+      "additionalProperties": true
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/contact"
+    },
+    {
+      "$ref": "#/$defs/conversation"
+    },
+    {
+      "$ref": "#/$defs/message"
+    },
+    {
+      "$ref": "#/$defs/messageStatus"
+    },
+    {
+      "$ref": "#/$defs/webhookEnvelope"
+    },
+    {
+      "$ref": "#/$defs/incomingTextWebhook"
+    },
+    {
+      "$ref": "#/$defs/messageStatusWebhook"
+    },
+    {
+      "$ref": "#/$defs/webhookEventRecord"
+    },
+    {
+      "$ref": "#/$defs/sendTextRequest"
+    },
+    {
+      "$ref": "#/$defs/sendTextResponse"
+    },
+    {
+      "$ref": "#/$defs/apiError"
+    },
+    {
+      "$ref": "#/$defs/realtimeMessageChange"
+    },
+    {
+      "$ref": "#/$defs/realtimeConversationChange"
+    }
+  ]
+}
