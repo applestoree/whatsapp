@@ -57,6 +57,12 @@ Audit: audit_database, audit_edge_functions, audit_webhook, audit_security, audi
 - inspect_function_logs returns an explicit unavailable status; use Supabase project logs or the connected Supabase logs integration.
 - deploy_edge_function accepts a list of source files, including relative dependencies such as security.ts.
 
+## Existing legacy MCP endpoint — security finding
+
+The Supabase project already has an active function named whatsapp-api-request-mcp (version 11) with verify_jwt=false. Its deployed source does not check an MCP bearer token or another caller identity before exposing list_requests and execute_request. The execute_request tool can send requests to Meta Graph API and may mutate Meta state. Treat this legacy endpoint as publicly callable until it is separately secured or disabled.
+
+This v1.0 implementation does not modify or disable the legacy endpoint because that is a production security change and requires separate explicit approval. Do not connect new clients to the legacy endpoint. Use only the new whatsapp-mcp endpoint after its deployment and authentication test.
+
 ## Deployment procedure
 
 1. Review and merge the implementation through the repository PR workflow.
