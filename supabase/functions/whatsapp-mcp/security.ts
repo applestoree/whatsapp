@@ -33,6 +33,7 @@ export function readOnlySql(input: string): string {
     "length", "char_length", "jsonb_agg", "json_agg", "array_agg", "string_agg",
     "round", "abs", "date_trunc", "to_char", "to_jsonb", "to_json",
     "jsonb_build_object", "jsonb_build_array", "array_length", "cardinality",
+    "as", "exists", "in", "over", "filter", "within", "select", "values", "now", "timezone", "greatest", "least",
   ]);
   const functionCalls = [...clean.matchAll(/\b([a-z_][a-z0-9_$]*)\s*\(/gi)].map((match) => match[1].toLowerCase());
   if (functionCalls.some((name) => !allowedFunctions.has(name))) {
