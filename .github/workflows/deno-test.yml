@@ -29,4 +29,4 @@ jobs:
           deno-version: v2.x
 
       - name: Run WhatsApp interactive message tests
-        run: deno test supabase/functions/whatsapp-messages/interactive.test.ts
+        run: deno test supabase/functions/whatsapp-messages/interactive.test.ts supabase/functions/whatsapp-mcp/index_test.ts
