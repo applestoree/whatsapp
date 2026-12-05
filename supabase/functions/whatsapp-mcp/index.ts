@@ -157,12 +157,17 @@ async function applyMigration(target: string, summary: string, phrase: string, s
   const applied = await management("/database/query", { method: "POST", body: JSON.stringify({ query: sql }) });
   return { applied: true, project_ref: ref(), change_summary: summary, result: applied };
 }
-async function deployFunction(slug: string, name: string, source: string, target: string, summary: string, phrase: string, verifyJwt: boolean) {
+async function deployFunction(slug: string, name: string, files: Array<{ name: string; content: string }>, target: string, summary: string, phrase: string, verifyJwt: boolean) {
   approval(phrase, target, summary);
-  if (!/^[a-z0-9-]{1,60}$/.test(slug) || !source.trim() || source.length > 1000000) throw new Error("Invalid function slug or source length.");
+  if (!/^[a-z0-9-]{1,60}$/.test(slug) || files.length < 1 || files.length > 20) throw new Error("Invalid function slug or file count.");
   const form = new FormData();
   form.append("metadata", JSON.stringify({ name, entrypoint_path: "index.ts", verify_jwt: verifyJwt }));
-  form.append("file", new Blob([source], { type: "text/plain" }), "index.ts");
+  for (const file of files) {
+    if (!/^[a-zA-Z0-9_./-]{1,180}$/.test(file.name) || file.name.includes("..") || !file.content.trim() || file.content.length > 1000000) {
+      throw new Error("Invalid function file path or content length.");
+    }
+    form.append("file", new Blob([file.content], { type: "text/plain" }), file.name);
+  }
   const response = await fetch("https://api.supabase.com/v1/projects/" + ref() + "/functions/deploy?slug=" + encodeURIComponent(slug), {
     method: "POST", headers: { Authorization: "Bearer " + accessToken(), Accept: "application/json" }, body: form, redirect: "error", signal: AbortSignal.timeout(60000),
   });
@@ -170,9 +175,9 @@ async function deployFunction(slug: string, name: string, source: string, target
   if (!response.ok) throw new Error("Edge Function deployment failed (HTTP " + response.status + ").");
   return { deployed: true, project_ref: ref(), function: body };
 }
-async function invokeFunction(slug: string, body: unknown, phrase?: string) {
+async function invokeFunction(slug: string, body: unknown, phrase: string) {
   if (!/^[a-z0-9-]{1,60}$/.test(slug)) throw new Error("Invalid Edge Function slug.");
-  if (["whatsapp-messages", "whatsapp-webhook"].includes(slug) && phrase !== "APPROVE FUNCTION INVOCATION") throw new Error("Invocation blocked: explicit approval is required.");
+  if (phrase !== "APPROVE FUNCTION INVOCATION") throw new Error("Invocation blocked: explicit approval is required for every function invocation.");
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
   if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured.");
   const response = await fetch("https://" + ref() + ".supabase.co/functions/v1/" + slug, {
@@ -233,8 +238,8 @@ function createServer() {
   add("test_webhook", "Test Webhook Payload", "Validate a Meta webhook envelope in dry-run mode; no HTTP request or database write occurs.", { payload: z.record(z.string(), z.unknown()) }, async ({ payload }) => await validateWebhook(payload));
 
   add("read_edge_function", "Read Edge Function", "Read deployed Edge Function metadata through the Management API.", { function_slug: z.string() }, async ({ function_slug }) => await functionInfo(function_slug));
-  add("deploy_edge_function", "Deploy Edge Function", "Deploy a function to this project. Explicit user approval and exact approval phrase are required.", { function_slug: z.string(), name: z.string(), source: z.string().max(1000000), target_project_ref: z.string(), change_summary: z.string(), approval_phrase: z.string(), verify_jwt: z.boolean().default(true) }, async (a) => await deployFunction(a.function_slug, a.name, a.source, a.target_project_ref, a.change_summary, a.approval_phrase, a.verify_jwt), false);
-  add("invoke_edge_function", "Invoke Edge Function", "Invoke a deployed Edge Function. WhatsApp mutating functions require an explicit approval phrase.", { function_slug: z.string(), body: z.unknown().optional(), approval_phrase: z.string().optional() }, async (a) => await invokeFunction(a.function_slug, a.body, a.approval_phrase), false);
+  add("deploy_edge_function", "Deploy Edge Function", "Deploy one or more source files to this project. Explicit user approval and exact approval phrase are required.", { function_slug: z.string(), name: z.string(), files: z.array(z.object({ name: z.string(), content: z.string() })).min(1).max(20), target_project_ref: z.string(), change_summary: z.string(), approval_phrase: z.string(), verify_jwt: z.boolean().default(true) }, async (a) => await deployFunction(a.function_slug, a.name, a.files, a.target_project_ref, a.change_summary, a.approval_phrase, a.verify_jwt), false);
+  add("invoke_edge_function", "Invoke Edge Function", "Invoke a deployed Edge Function. Every invocation requires explicit user approval.", { function_slug: z.string(), body: z.unknown().optional(), approval_phrase: z.string() }, async (a) => await invokeFunction(a.function_slug, a.body, a.approval_phrase), false);
   add("inspect_function_logs", "Inspect Function Logs", "Log retrieval is not exposed by this v1.0 server; use Supabase project logs or the connected Supabase logs tool.", {}, async () => ({ available: false, reason: "Use Supabase project logs; no log-query API is configured for this MCP server." }));
 
   add("inspect_realtime_config", "Inspect Realtime Config", "Read supabase_realtime publication membership.", {}, async () => await realtimeTables());
