@@ -5,6 +5,7 @@ import { constantTimeEqual, readOnlySql } from "./security.ts";
 const VERSION = "1.0.0";
 const APPROVE = "APPROVE PRODUCTION CHANGE";
 const SEND_APPROVE = "CONFIRM SEND TEST MESSAGE";
+const enc = new TextEncoder();
 
 function env(name: string): string | undefined {
   const value = Deno.env.get(name)?.trim();
