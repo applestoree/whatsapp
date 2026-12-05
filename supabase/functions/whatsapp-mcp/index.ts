@@ -18,7 +18,7 @@ function ref(): string {
 function authorized(req: Request): boolean {
   const secret = env("MCP_AUTH_TOKEN");
   const match = (req.headers.get("authorization") ?? "").match(/^Bearer\s+(.+)$/i);
-  return !!secret && !!match && constantTimeEqual(match[1], secret);
+  return !!secret && secret.length >= 32 && !!match && constantTimeEqual(match[1], secret);
 }
 function accessToken(): string {
   const token = env("SUPABASE_ACCESS_TOKEN");
