@@ -1,10 +1,10 @@
 import { McpServer, WebStandardStreamableHTTPServerTransport } from "npm:@modelcontextprotocol/server@2.4.0";
 import { z } from "npm:zod@4.6.7";
+import { constantTimeEqual, readOnlySql } from "./security.ts";
 
 const VERSION = "1.0.0";
 const APPROVE = "APPROVE PRODUCTION CHANGE";
 const SEND_APPROVE = "CONFIRM SEND TEST MESSAGE";
-const enc = new TextEncoder();
 
 function env(name: string): string | undefined {
   const value = Deno.env.get(name)?.trim();
@@ -14,12 +14,6 @@ function ref(): string {
   const value = env("SUPABASE_PROJECT_REF");
   if (!value || !/^[a-z0-9]{20}$/.test(value)) throw new Error("SUPABASE_PROJECT_REF is not configured correctly.");
   return value;
-}
-export function constantTimeEqual(a: string, b: string): boolean {
-  const x = enc.encode(a), y = enc.encode(b);
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0;
 }
 function authorized(req: Request): boolean {
   const secret = env("MCP_AUTH_TOKEN");
@@ -54,14 +48,6 @@ async function query(sql: string): Promise<any[]> {
   if (Array.isArray(result)) return result;
   if (Array.isArray(result?.data)) return result.data;
   return result ? [result] : [];
-}
-function readOnlySql(input: string): string {
-  const sql = input.trim();
-  if (!sql || sql.length > 20000 || sql.includes(";")) throw new Error("Provide one SQL statement up to 20,000 characters, without a semicolon.");
-  const clean = sql.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/^\s*(--[^\n]*\n\s*)+/g, "").trim();
-  if (!/^(SELECT|WITH|EXPLAIN)\b/i.test(clean)) throw new Error("execute_sql accepts read-only SELECT, WITH, or EXPLAIN statements only.");
-  if (/\b(INTO|FOR\s+(UPDATE|SHARE)|PG_SLEEP|PG_ADVISORY|NEXTVAL|SETVAL|DBLINK|LO_IMPORT|LO_EXPORT)\b/i.test(clean)) throw new Error("SQL contains a disallowed operation.");
-  return sql;
 }
 function approval(phrase: string, target: string, summary: string) {
   if (phrase !== APPROVE) throw new Error("Production change blocked: explicit user approval is required.");
