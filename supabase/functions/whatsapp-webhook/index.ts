@@ -405,6 +405,28 @@ Deno.serve(async (req: Request) => {
   try { payload = JSON.parse(rawBody); } catch { return json({ error: "Invalid JSON payload." }, 400); }
   try {
     await processWebhook(payload);
+
+    // Forward the original, signature-verified Meta payload to the isolated TRX order handler.
+    // Keep this best-effort so an order-handler outage cannot interrupt WhatsApp inbox ingestion.
+    try {
+      const projectUrl = Deno.env.get("SUPABASE_URL");
+      if (projectUrl) {
+        const orderResponse = await fetch(`${projectUrl}/functions/v1/trx-order-webhook`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-hub-signature-256": req.headers.get("x-hub-signature-256") ?? "",
+          },
+          body: rawBody,
+        });
+        if (!orderResponse.ok) {
+          console.error("TRX order webhook forwarding failed:", orderResponse.status);
+        }
+      }
+    } catch (error) {
+      console.error("TRX order webhook forwarding error:", error instanceof Error ? error.message : "unknown error");
+    }
+
     return json({ received: true });
   } catch (error) {
     console.error("Webhook processing failed:", error instanceof Error ? error.message : "unknown error");
